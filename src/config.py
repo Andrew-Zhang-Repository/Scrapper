@@ -1,49 +1,75 @@
-from urllib.parse import quote
-import os
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Provider(BaseModel):
+    base_url: str
+    api_key_env: str | None = None     
+    supports_tools: bool = False
+    default_params: dict[str, Any] = {}
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+        env_file=(".env", Path.home() / ".scrapper.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
     )
 
 
-    db_host: str = os.getenv("DB_HOST")
-    db_port: int = os.getenv("DB_PORT")
-    db_user: str = os.getenv("DB_USER")
-    db_name: str = os.getenv("DB_NAME")
-    db_password: str = os.getenv("DB_PASSWORD")
+    db_host: str = "localhost"
+    db_port: int = Field(5432, ge=1, le=65535)
+    db_user: str = "admin"
+    db_name: str = "agent_harness"
+    db_password: SecretStr = SecretStr("")
 
-    ollama_base_url: str = os.getenv("OLLAMA_BASE_URL")
-    llm_primary: str = os.getenv("LLM_PRIMARY")
-    llm_summary: str = os.getenv("LLM_SUMMARY")
-    embed_model: str = os.getenv("EMBED_MODEL")
-    native_ctx: int = os.getenv("NATIVE_CTX")
+    llm_primary: str = "ollama:qwen2.5-coder:7b"
+    llm_summary: str = "ollama:gemma3:4b"
+    llm_fallback: str | None = None
+    embed_model: str = "nomic-embed-text"
+    embed_dim: int = Field(768, ge=1)
+    native_ctx: int = Field(8192, ge=512)
+    keep_alive: str = "10m"
 
-    embed_dim: int = int(os.getenv("EMBED_DIM", "768"))
-    keep_alive: str = os.getenv("KEEP_ALIVE", "10m")
+    providers: dict[str, Provider] = {
+        "ollama": Provider(
+            base_url="http://localhost:11434/v1",
+            supports_tools=True,
+        ),
+    }
 
-    max_iterations: int = int(os.getenv("MAX_ITERATIONS", "12"))
-    max_tool_calls: int = int(os.getenv("MAX_TOOL_CALLS", "20"))
-    tool_timeout_s: int = int(os.getenv("TOOL_TIMEOUT_S", "30"))
-    run_timeout_s: int = int(os.getenv("RUN_TIMEOUT_S", "120"))
-    max_identical_calls: int = int(os.getenv("MAX_IDENTICAL_CALLS", "2"))
-    context_budget_ratio: float = float(os.getenv("CONTEXT_BUDGET_RATIO", "0.8"))
+    # --- guardrails ---
+    max_iterations: int = Field(12, ge=1, le=100)
+    max_tool_calls: int = Field(20, ge=1, le=200)
+    tool_timeout_s: int = Field(30, ge=1, le=600)
+    run_timeout_s: int = Field(120, ge=1, le=3600)
+    max_identical_calls: int = Field(2, ge=1, le=10)
+    context_budget_ratio: float = Field(0.8, gt=0, le=1.0)
 
-    # memory
-    consolidation_threshold: int = int(os.getenv("CONSOLIDATION_THRESHOLD", "10"))
+    # --- memory ---
+    consolidation_threshold: int = Field(10, ge=1)
+    traces_dir: str = "traces"
 
-    traces_dir: str = os.getenv("TRACES_DIR", "traces")
+    @model_validator(mode="after")
+    def _require_secret(self) -> "Settings":
+        if not self.db_password.get_secret_value():
+            raise ValueError("DB_PASSWORD is empty — set it in .env or ~/.scrapper.env")
+        return self
 
     @property
-    def postgres_dsn(self) -> str:
-        user = quote(self.db_user, safe="")
-        password = quote(self.db_password, safe="")
-        return (
-            f"postgresql://{user}:{password}"
-            f"@{self.db_host}:{self.db_port}/{self.db_name}"
-        )
+    def db_connect_kwargs(self) -> dict[str, object]:
+        return {
+            "host": self.db_host,
+            "port": self.db_port,
+            "user": self.db_user,
+            "password": self.db_password.get_secret_value(),
+            "dbname": self.db_name,
+            "connect_timeout": 5,
+        }
 
-
-settings = Settings()
+    @property
+    def safe_dsn(self) -> str:
+        return f"postgresql://{self.db_user}:***@{self.db_host}:{self.db_port}/{self.db_name}"
