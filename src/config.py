@@ -73,3 +73,5 @@ class Settings(BaseSettings):
     @property
     def safe_dsn(self) -> str:
         return f"postgresql://{self.db_user}:***@{self.db_host}:{self.db_port}/{self.db_name}"
+
+settings = Settings()

@@ -1,3 +1,4 @@
 .env
 OSINT_Dossier*
 details*
+__pycache__/

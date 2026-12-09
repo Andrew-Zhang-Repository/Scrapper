@@ -10,9 +10,9 @@ from src.config import settings
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "ops" / "migrations"
 
-
+ 
 def connect():
-    return psycopg2.connect(settings.postgres_dsn)
+    return psycopg2.connect(host = settings.db_host, database = settings.db_name, user = settings.db_user, password = settings.db_password.get_secret_value(), port = settings.db_port)
 
 
 def ensure_tracking_table(conn) -> None:
