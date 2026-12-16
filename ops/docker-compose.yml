@@ -1,17 +1,16 @@
 services:
   postgres:
     image: pgvector/pgvector:pg15
-    container_name: scrapper-postgres
     environment:
-      POSTGRES_USER: admin
+      POSTGRES_USER: ${DB_USER:-admin}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: agent_harness
+      POSTGRES_DB: ${DB_NAME:-agent_harness}
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U admin -d agent_harness"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-admin} -d ${DB_NAME:-agent_harness}"]
       interval: 5s
       timeout: 3s
       retries: 10

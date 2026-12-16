@@ -14,7 +14,7 @@ class Provider(BaseModel):
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=(".env", Path.home() / ".scrapper.env"),
+        env_file=(".env", Path.home() / ".agent_harness.env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )

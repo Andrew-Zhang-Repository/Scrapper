@@ -6,9 +6,9 @@ from pathlib import Path
 
 import psycopg2
 
-from src.config import settings
+from agent_harness.config import settings
 
-MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "ops" / "migrations"
+MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 
  
 def connect():
