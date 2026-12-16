@@ -36,10 +36,13 @@ class Settings(BaseSettings):
 
     providers: dict[str, Provider] = {
         "ollama": Provider(
-            base_url="http://localhost:11434/v1",
-            supports_tools=True,
+            base_url="http://localhost:11434",
+            supports_tools=False,
         ),
     }
+    # Convenience override for the default provider, since most .env files carry
+    # a single local endpoint. Must be the native root, not /v1.
+    ollama_base_url: str | None = None
 
     # --- guardrails ---
     max_iterations: int = Field(12, ge=1, le=100)
@@ -57,6 +60,10 @@ class Settings(BaseSettings):
     def _require_secret(self) -> "Settings":
         if not self.db_password.get_secret_value():
             raise ValueError("DB_PASSWORD is empty — set it in .env or ~/.scrapper.env")
+        if self.ollama_base_url:
+            provider = self.providers.get("ollama")
+            if provider is not None:
+                provider.base_url = self.ollama_base_url
         return self
 
     @property
